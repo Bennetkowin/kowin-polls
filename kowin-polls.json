@@ -1,0 +1,85 @@
+{
+  "activePollId": "poll-8fa981",
+  "votersByPoll": {
+    "poll-default": {
+      "v-6k1uu3dd-mxqqlec6": "opt-3"
+    },
+    "poll-8fa981": {
+      "v-6k1uu3dd-mxqqlec6": "opt-2-673d"
+    }
+  },
+  "polls": [
+    {
+      "id": "poll-8fa981",
+      "question": "How is Kenys doing?",
+      "open": false,
+      "createdAt": "2026-12-16T23:05:55.434Z",
+      "options": [
+        {
+          "id": "opt-1-070d",
+          "label": "A. Good",
+          "votes": 0
+        },
+        {
+          "id": "opt-2-673d",
+          "label": "B. Bad",
+          "votes": 1
+        },
+        {
+          "id": "opt-3-7cfe",
+          "label": "C. Terrible",
+          "votes": 0
+        }
+      ]
+    },
+    {
+      "id": "poll-default",
+      "question": "Which stack should we ship next in KOWIN?",
+      "open": false,
+      "createdAt": "2026-12-16T23:03:19.415Z",
+      "options": [
+        {
+          "id": "opt-1",
+          "label": "WebSockets + Presence",
+          "votes": 3
+        },
+        {
+          "id": "opt-2",
+          "label": "CSV / JSON Report Export",
+          "votes": 5
+        },
+        {
+          "id": "opt-3",
+          "label": "Dark/Light Theme Switcher",
+          "votes": 3
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-cc151e",
+      "author": "Bakhi",
+      "text": "When's the meeting scheduled?",
+      "upvotes": 1,
+      "answered": false,
+      "createdAt": "2026-12-16T23:05:06.742Z"
+    },
+    {
+      "id": "q-1",
+      "author": "Alex",
+      "text": "How do you prevent duplicate votes in a live room?",
+      "upvotes": 5,
+      "answered": false,
+      "createdAt": "2026-12-16T23:03:20.387Z"
+    },
+    {
+      "id": "q-2",
+      "author": "Sam",
+      "text": "Can we export the final poll tally as JSON?",
+      "upvotes": 3,
+      "answered": false,
+      "createdAt": "2026-12-16T23:03:20.387Z"
+    }
+  ]
+}

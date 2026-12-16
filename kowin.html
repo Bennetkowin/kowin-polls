@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOWIN v1.2 // Live Polling & Q&A Room</title>
+  <style>
+    :root {
+      --bg: #0c0914;
+      --panel: #141022;
+      --panel-alt: #1c1630;
+      --border: #2e244d;
+      --text: #ede9fe;
+      --muted: #988eb8;
+      --accent: #a855f7;
+      --accent-glow: rgba(168, 85, 247, 0.24);
+      --pink: #ec4899;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --mono: 'Consolas', 'Courier New', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top right, #1b1133 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      padding: 20px;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 {
+      font-size: 1.35rem;
+      letter-spacing: 1px;
+      font-family: var(--mono);
+      background: linear-gradient(90deg, #c084fc, #f472b6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.16);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      font-family: var(--mono);
+    }
+    .badge.online {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    .badge.clock {
+      background: rgba(236, 72, 153, 0.14);
+      color: #fbcfe8;
+      border-color: rgba(236, 72, 153, 0.45);
+    }
+    .badge.timer {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    .admin-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, textarea, select, button {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 11px;
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--accent); }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: linear-gradient(135deg, #9333ea, #db2777);
+      border-color: #a855f7;
+      color: #fff;
+    }
+    button.primary:hover {
+      background: linear-gradient(135deg, #a855f7, #ec4899);
+    }
+    button.danger {
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+    button.danger:hover {
+      border-color: var(--red);
+      background: rgba(244, 63, 94, 0.12);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 20px;
+    }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+    body.present-mode .present-hide {
+      display: none !important;
+    }
+    body.present-mode .layout {
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 960px) { body.present-mode .layout { grid-template-columns: 1fr; } }
+    body.present-mode .poll-q {
+      font-size: 1.45rem;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      margin-bottom: 18px;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .section-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #c084fc;
+    }
+    .poll-q { font-size: 1.2rem; font-weight: 700; margin-bottom: 14px; }
+    .poll-admin-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+
+    .vote-option {
+      width: 100%;
+      text-align: left;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    .vote-option.selected-vote {
+      border-color: #ec4899;
+      box-shadow: 0 0 0 1px rgba(236, 72, 153, 0.45);
+    }
+    .vote-bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.26), rgba(236, 72, 153, 0.22));
+      transition: width 0.3s ease;
+      pointer-events: none;
+    }
+    .vote-row {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+    .vote-meta { font-family: var(--mono); font-size: 0.8rem; color: #e9d5ff; }
+    .voter-status {
+      font-size: 0.78rem;
+      color: #d8b4fe;
+      font-family: var(--mono);
+    }
+
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea, .field select { width: 100%; }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-bar input { flex: 1; min-width: 150px; }
+
+    .q-list { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; }
+    .q-item {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .q-item.answered { opacity: 0.6; border-style: dashed; }
+    .q-author { font-size: 0.76rem; color: #d8b4fe; font-family: var(--mono); margin-bottom: 3px; }
+    .q-text { font-size: 0.92rem; }
+    .q-actions { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .upvote-btn {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      white-space: nowrap;
+    }
+    .mini-link {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      padding: 1px 4px;
+    }
+    .mini-link:hover { color: var(--green); }
+    .mini-link.del:hover { color: var(--red); }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--panel-alt);
+      border: 1px solid var(--accent);
+      box-shadow: 0 6px 20px var(--accent-glow);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🗳️ KOWIN // POLLS & Q&A</h1>
+      <span class="badge" id="sseBadge">SSE LIVE</span>
+      <span class="badge online" id="onlineBadge">1 online</span>
+      <span class="badge clock" id="liveClock">--</span>
+    </div>
+    <div class="admin-bar">
+      <button onclick="copyShareLink()">🔗 Copy Link</button>
+      <button id="presentBtn" onclick="togglePresentMode()">🖥 Present Mode</button>
+      <select class="present-hide" id="pollSwitcher" onchange="switchPoll(this.value)" title="Select Poll"></select>
+      <button class="present-hide" onclick="exportResultsJson()">⬇ JSON</button>
+      <button class="present-hide" onclick="exportResultsCsv()">⬇ CSV</button>
+      <input class="present-hide" type="password" id="adminToken" value="kowin-dev-token" placeholder="Admin Token" />
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Column: Active Poll & Poll Creator -->
+    <div>
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">📊 Active Live Poll</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="badge timer" id="countdownBadge" style="display:none;">--:--</span>
+            <span class="badge" id="pollStatusBadge">OPEN</span>
+          </div>
+        </div>
+        <div class="poll-q" id="activeQuestion">Loading poll...</div>
+        <div id="pollOptions"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:6px;">
+          <div style="font-size:0.78rem; color:var(--muted);" id="totalVotesLabel">0 total votes</div>
+          <div class="voter-status" id="voterStatusLabel">Ready to vote</div>
+        </div>
+        <div class="poll-admin-actions present-hide">
+          <button id="togglePollBtn" onclick="togglePollOpen()">Close Voting</button>
+          <select id="timerSelect" onchange="setPollTimer(Number(this.value))" title="Auto-close countdown">
+            <option value="">Timer...</option>
+            <option value="30">30s timer</option>
+            <option value="60">60s timer</option>
+            <option value="180">3m timer</option>
+            <option value="0">Clear timer</option>
+          </select>
+          <button onclick="cloneActivePoll()">⧉ Duplicate</button>
+          <button onclick="resetActivePollVotes()">↻ Reset Votes</button>
+          <button class="danger" onclick="deleteActivePoll()">Delete Poll</button>
+        </div>
+      </div>
+
+      <div class="card present-hide">
+        <div class="section-title">➕ Launch New Poll (Admin)</div>
+        <div class="field">
+          <label>Poll Question</label>
+          <input type="text" id="newPollQ" placeholder="e.g., Best time for next demo stream?" />
+        </div>
+        <div class="field">
+          <label>Options (one per line, at least 2)</label>
+          <textarea id="newPollOpts" rows="3" placeholder="Option A&#10;Option B&#10;Option C"></textarea>
+        </div>
+        <div class="field">
+          <label>Auto-Close Timer (Optional)</label>
+          <select id="newPollDuration">
+            <option value="0">No timer (manual close)</option>
+            <option value="30">30 seconds</option>
+            <option value="60">1 minute</option>
+            <option value="180">3 minutes</option>
+            <option value="300">5 minutes</option>
+          </select>
+        </div>
+        <button class="primary" style="width:100%;" onclick="createPoll()">Create & Activate Poll</button>
+      </div>
+    </div>
+
+    <!-- Right Column: Ask Question & Ranked Q&A Feed -->
+    <div>
+      <div class="card present-hide">
+        <div class="section-title">💬 Ask a Question</div>
+        <div class="field">
+          <label>Your Name</label>
+          <input type="text" id="qAuthor" placeholder="Guest" />
+        </div>
+        <div class="field">
+          <label>Question</label>
+          <input type="text" id="qText" placeholder="Ask anything for the Q&A queue..." />
+        </div>
+        <button class="primary" style="width:100%;" onclick="submitQuestion()">Post Question</button>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">🔥 Top Questions</span>
+          <span style="font-size:0.76rem; color:var(--muted);" id="qCountLabel">0 questions</span>
+        </div>
+        <div class="filter-bar present-hide">
+          <input type="text" id="qSearch" placeholder="Search questions or authors..." oninput="renderAll()" />
+          <select id="qFilter" onchange="renderAll()" style="width:120px;">
+            <option value="all">All</option>
+            <option value="open">Open</option>
+            <option value="answered">Answered</option>
+          </select>
+        </div>
+        <div class="q-list" id="questionsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const VOTER_STORAGE_KEY = 'kowin_browser_voter_id';
+    const VOTES_MAP_KEY = 'kowin_browser_votes';
+
+    function updateLiveClock() {
+      const now = new Date();
+      const formatted = now.toLocaleString(undefined, {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      document.getElementById('liveClock').textContent = formatted;
+    }
+
+    function getVoterId() {
+      let id = localStorage.getItem(VOTER_STORAGE_KEY);
+      if (!id) {
+        id = 'v-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+        localStorage.setItem(VOTER_STORAGE_KEY, id);
+      }
+      return id;
+    }
+
+    function getLocalVotes() {
+      try {
+        return JSON.parse(localStorage.getItem(VOTES_MAP_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function setLocalVote(pollId, optionId) {
+      const map = getLocalVotes();
+      map[pollId] = optionId;
+      localStorage.setItem(VOTES_MAP_KEY, JSON.stringify(map));
+    }
+
+    function clearLocalVote(pollId) {
+      const map = getLocalVotes();
+      delete map[pollId];
+      localStorage.setItem(VOTES_MAP_KEY, JSON.stringify(map));
+    }
+
+    const voterId = getVoterId();
+    let roomState = { activePollId: null, polls: [], questions: [], voterCountsByPoll: {}, onlineCount: 1 };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 2400);
+    }
+
+    function copyShareLink() {
+      const url = window.location.origin + '/';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('Copied room link to clipboard!')).catch(() => showToast(url));
+      } else {
+        showToast(url);
+      }
+    }
+
+    function togglePresentMode() {
+      const active = document.body.classList.toggle('present-mode');
+      document.getElementById('presentBtn').textContent = active ? '✕ Exit Present' : '🖥 Present Mode';
+      showToast(active ? 'Present Mode enabled' : 'Present Mode exited');
+    }
+
+    function getAdminHeaders() {
+      const token = document.getElementById('adminToken').value;
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      };
+    }
+
+    function exportResultsJson() {
+      window.location.href = '/api/export';
+      showToast('Downloading kowin-poll-results.json');
+    }
+
+    function exportResultsCsv() {
+      window.location.href = '/api/export/csv';
+      showToast('Downloading kowin-poll-results.csv');
+    }
+
+    function updateCountdownBadge() {
+      const badge = document.getElementById('countdownBadge');
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId) || roomState.polls[0];
+      if (!activePoll || !activePoll.open || !activePoll.closesAt) {
+        badge.style.display = 'none';
+        return;
+      }
+      const remainingMs = Math.max(0, activePoll.closesAt - Date.now());
+      const totalSec = Math.ceil(remainingMs / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      badge.style.display = 'inline-block';
+      badge.textContent = `⏱ ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    setInterval(() => {
+      updateLiveClock();
+      updateCountdownBadge();
+    }, 1000);
+    updateLiveClock();
+
+    function renderAll() {
+      const online = roomState.onlineCount || 1;
+      document.getElementById('onlineBadge').textContent = `${online} online`;
+
+      const switcher = document.getElementById('pollSwitcher');
+      switcher.innerHTML = roomState.polls.map(p =>
+        `<option value="${p.id}" ${p.id === roomState.activePollId ? 'selected' : ''}>${p.question.slice(0, 36)}</option>`
+      ).join('');
+
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId) || roomState.polls[0];
+      const optionsContainer = document.getElementById('pollOptions');
+      const localVotes = getLocalVotes();
+
+      if (!activePoll) {
+        document.getElementById('activeQuestion').textContent = 'No poll available — create one below!';
+        optionsContainer.innerHTML = '';
+        document.getElementById('totalVotesLabel').textContent = '0 total votes';
+        document.getElementById('voterStatusLabel').textContent = '';
+        document.getElementById('countdownBadge').style.display = 'none';
+      } else {
+        document.getElementById('activeQuestion').textContent = activePoll.question;
+        const badge = document.getElementById('pollStatusBadge');
+        badge.textContent = activePoll.open ? 'OPEN' : 'CLOSED';
+        document.getElementById('togglePollBtn').textContent = activePoll.open ? 'Close Voting' : 'Reopen Voting';
+        updateCountdownBadge();
+
+        const totalVotes = activePoll.options.reduce((sum, o) => sum + o.votes, 0);
+        const uniqueBrowsers = (roomState.voterCountsByPoll && roomState.voterCountsByPoll[activePoll.id]) || 0;
+        document.getElementById('totalVotesLabel').textContent =
+          `${totalVotes} total ${totalVotes === 1 ? 'vote' : 'votes'} • ${uniqueBrowsers} ${uniqueBrowsers === 1 ? 'browser' : 'browsers'}`;
+
+        const myVotedOptionId = localVotes[activePoll.id] || null;
+        document.getElementById('voterStatusLabel').textContent = myVotedOptionId
+          ? 'Voted (click another option to switch)'
+          : '1 vote per browser';
+
+        optionsContainer.innerHTML = activePoll.options.map(opt => {
+          const pct = totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 100) : 0;
+          const isMine = myVotedOptionId === opt.id;
+          return `
+            <button class="vote-option ${isMine ? 'selected-vote' : ''}" onclick="handleOptionClick('${activePoll.id}', '${opt.id}')" ${!activePoll.open ? 'disabled' : ''}>
+              <div class="vote-bar" style="width:${pct}%"></div>
+              <div class="vote-row">
+                <span>${isMine ? '✓ ' : ''}${opt.label}</span>
+                <span class="vote-meta">${opt.votes} (${pct}%)</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const search = document.getElementById('qSearch').value.trim().toLowerCase();
+      const filter = document.getElementById('qFilter').value;
+
+      const filteredQuestions = [...roomState.questions]
+        .filter(q => {
+          if (filter === 'open' && q.answered) return false;
+          if (filter === 'answered' && !q.answered) return false;
+          if (search && !q.text.toLowerCase().includes(search) && !q.author.toLowerCase().includes(search)) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          if (a.answered !== b.answered) return a.answered ? 1 : -1;
+          return b.upvotes - a.upvotes;
+        });
+
+      document.getElementById('qCountLabel').textContent = `${filteredQuestions.length} shown`;
+      document.getElementById('questionsList').innerHTML = filteredQuestions.map(q => `
+        <div class="q-item ${q.answered ? 'answered' : ''}">
+          <div>
+            <div class="q-author">${q.author} ${q.answered ? '• ANSWERED' : ''}</div>
+            <div class="q-text">${q.text}</div>
+          </div>
+          <div class="q-actions">
+            <button class="upvote-btn" onclick="upvoteQuestion('${q.id}')">▲ ${q.upvotes}</button>
+            <button class="mini-link present-hide" onclick="toggleAnswered('${q.id}', ${!q.answered})">${q.answered ? 'Reopen' : 'Done'}</button>
+            <button class="mini-link del present-hide" onclick="deleteQuestion('${q.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function handleOptionClick(pollId, optionId) {
+      const localVotes = getLocalVotes();
+      const existingVote = localVotes[pollId];
+
+      if (existingVote === optionId) {
+        showToast('You already voted for this option in this browser');
+        return;
+      }
+
+      const method = existingVote ? 'PATCH' : 'POST';
+      const res = await fetch('/api/vote', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pollId, optionId, voterId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setLocalVote(pollId, optionId);
+        showToast(existingVote ? 'Vote switched!' : 'Vote recorded!');
+      } else {
+        showToast(data.error || 'Could not record vote');
+      }
+    }
+
+    async function createPoll() {
+      const question = document.getElementById('newPollQ').value.trim();
+      const options = document.getElementById('newPollOpts').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const durationSec = Number(document.getElementById('newPollDuration').value) || 0;
+      const res = await fetch('/api/polls', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ question, options, durationSec })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('newPollQ').value = '';
+        document.getElementById('newPollOpts').value = '';
+        document.getElementById('newPollDuration').value = '0';
+        showToast('New poll live!');
+      } else {
+        showToast(data.error || 'Failed to create poll');
+      }
+    }
+
+    async function setPollTimer(durationSec) {
+      const selectEl = document.getElementById('timerSelect');
+      selectEl.value = '';
+      if (Number.isNaN(durationSec)) return;
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId);
+      if (!activePoll) return;
+      const res = await fetch('/api/polls/active', {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ pollId: activePoll.id, durationSec })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(durationSec > 0 ? `Timer set for ${durationSec}s` : 'Timer cleared');
+      } else {
+        showToast(data.error || 'Admin token required');
+      }
+    }
+
+    async function cloneActivePoll() {
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId);
+      if (!activePoll) return;
+      const res = await fetch('/api/polls/clone', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ pollId: activePoll.id })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast('Duplicated poll as Round 2!');
+      } else {
+        showToast(data.error || 'Admin token required');
+      }
+    }
+
+    async function switchPoll(pollId) {
+      const res = await fetch('/api/polls/active', {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ pollId })
+      });
+      const data = await res.json();
+      if (!res.ok) showToast(data.error || 'Admin token required to switch poll');
+    }
+
+    async function togglePollOpen() {
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId);
+      if (!activePoll) return;
+      const res = await fetch('/api/polls/active', {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ pollId: activePoll.id, open: !activePoll.open })
+      });
+      const data = await res.json();
+      if (!res.ok) showToast(data.error || 'Admin token required');
+    }
+
+    async function resetActivePollVotes() {
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId);
+      if (!activePoll) return;
+      const res = await fetch('/api/polls/reset', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ pollId: activePoll.id })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        clearLocalVote(activePoll.id);
+        showToast('Votes reset to 0');
+      } else {
+        showToast(data.error || 'Admin token required');
+      }
+    }
+
+    async function deleteActivePoll() {
+      const activePoll = roomState.polls.find(p => p.id === roomState.activePollId);
+      if (!activePoll) return;
+      const res = await fetch('/api/polls', {
+        method: 'DELETE',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ pollId: activePoll.id })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        clearLocalVote(activePoll.id);
+        showToast('Poll deleted');
+      } else {
+        showToast(data.error || 'Admin token required');
+      }
+    }
+
+    async function submitQuestion() {
+      const author = document.getElementById('qAuthor').value.trim();
+      const text = document.getElementById('qText').value.trim();
+      const res = await fetch('/api/questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ author, text })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('qText').value = '';
+        showToast('Question added to queue');
+      } else {
+        showToast(data.error || 'Could not post question');
+      }
+    }
+
+    async function upvoteQuestion(questionId) {
+      await fetch('/api/questions/upvote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId })
+      });
+    }
+
+    async function toggleAnswered(questionId, answered) {
+      const res = await fetch('/api/questions/answered', {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ questionId, answered })
+      });
+      const data = await res.json();
+      if (!res.ok) showToast(data.error || 'Admin token required');
+    }
+
+    async function deleteQuestion(questionId) {
+      const res = await fetch('/api/questions', {
+        method: 'DELETE',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ questionId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast('Question deleted');
+      } else {
+        showToast(data.error || 'Admin token required');
+      }
+    }
+
+    document.getElementById('qText').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) submitQuestion();
+    });
+    document.getElementById('newPollOpts').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) createPoll();
+    });
+
+    const evtSource = new EventSource('/api/stream');
+    evtSource.addEventListener('sync', (e) => {
+      roomState = JSON.parse(e.data);
+      renderAll();
+    });
+    evtSource.onopen = () => {
+      document.getElementById('sseBadge').textContent = 'SSE LIVE';
+    };
+    evtSource.onerror = () => {
+      document.getElementById('sseBadge').textContent = 'RECONNECTING...';
+    };
+  </script>
+</body>
+</html>
