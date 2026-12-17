@@ -30,7 +30,8 @@
           "label": "C. Terrible",
           "votes": 0
         }
-      ]
+      ],
+      "closesAt": null
     },
     {
       "id": "poll-default",
@@ -53,10 +54,19 @@
           "label": "Dark/Light Theme Switcher",
           "votes": 3
         }
-      ]
+      ],
+      "closesAt": null
     }
   ],
   "questions": [
+    {
+      "id": "q-540cfe",
+      "author": "Kim",
+      "text": "Where are you?",
+      "upvotes": 1,
+      "answered": false,
+      "createdAt": "2026-12-17T15:09:43.721Z"
+    },
     {
       "id": "q-cc151e",
       "author": "Bakhi",

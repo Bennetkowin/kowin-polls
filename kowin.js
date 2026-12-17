@@ -3,9 +3,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 const DATA_FILE = path.join(__dirname, 'kowin-polls.json');
-const ADMIN_TOKEN = process.env.KOWIN_TOKEN || 'kowin-dev-token';
+const ADMIN_TOKEN = process.env.KOWIN_TOKEN || 'Odhiambo@254';
 
 let state = {
   activePollId: 'poll-default',
@@ -138,8 +138,10 @@ function readBody(req) {
 }
 
 function isAuthorized(req) {
-  const auth = req.headers['authorization'] || '';
-  return auth === `Bearer ${ADMIN_TOKEN}`;
+  const auth = String(req.headers['authorization'] || '').trim();
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match) return false;
+  return match[1].trim() === ADMIN_TOKEN;
 }
 
 function csvEscape(val) {
