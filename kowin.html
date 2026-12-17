@@ -73,6 +73,11 @@
       color: #fcd34d;
       border-color: rgba(245, 158, 11, 0.45);
     }
+    .badge.admin-active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.55);
+    }
     .admin-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     input, textarea, select, button {
       background: var(--panel-alt);
@@ -119,6 +124,9 @@
     }
     @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
 
+    body:not(.admin-mode) .admin-only {
+      display: none !important;
+    }
     body.present-mode .present-hide {
       display: none !important;
     }
@@ -259,14 +267,15 @@
       <span class="badge" id="sseBadge">SSE LIVE</span>
       <span class="badge online" id="onlineBadge">1 online</span>
       <span class="badge clock" id="liveClock">--</span>
+      <span class="badge admin-active admin-only" id="adminBadge">ADMIN UNLOCKED</span>
     </div>
     <div class="admin-bar">
       <button onclick="copyShareLink()">🔗 Copy Link</button>
       <button id="presentBtn" onclick="togglePresentMode()">🖥 Present Mode</button>
-      <select class="present-hide" id="pollSwitcher" onchange="switchPoll(this.value)" title="Select Poll"></select>
-      <button class="present-hide" onclick="exportResultsJson()">⬇ JSON</button>
-      <button class="present-hide" onclick="exportResultsCsv()">⬇ CSV</button>
-      <input class="present-hide" type="password" id="adminToken" value="kowin-dev-token" placeholder="Admin Token" />
+      <select class="present-hide admin-only" id="pollSwitcher" onchange="switchPoll(this.value)" title="Select Poll"></select>
+      <button class="present-hide admin-only" onclick="exportResultsJson()">⬇ JSON</button>
+      <button class="present-hide admin-only" onclick="exportResultsCsv()">⬇ CSV</button>
+      <button class="present-hide" id="adminUnlockBtn" onclick="toggleAdminMode()">🔒 Admin</button>
     </div>
   </header>
 
@@ -287,7 +296,7 @@
           <div style="font-size:0.78rem; color:var(--muted);" id="totalVotesLabel">0 total votes</div>
           <div class="voter-status" id="voterStatusLabel">Ready to vote</div>
         </div>
-        <div class="poll-admin-actions present-hide">
+        <div class="poll-admin-actions present-hide admin-only">
           <button id="togglePollBtn" onclick="togglePollOpen()">Close Voting</button>
           <select id="timerSelect" onchange="setPollTimer(Number(this.value))" title="Auto-close countdown">
             <option value="">Timer...</option>
@@ -302,7 +311,7 @@
         </div>
       </div>
 
-      <div class="card present-hide">
+      <div class="card present-hide admin-only">
         <div class="section-title">➕ Launch New Poll (Admin)</div>
         <div class="field">
           <label>Poll Question</label>
@@ -364,6 +373,7 @@
   <script>
     const VOTER_STORAGE_KEY = 'kowin_browser_voter_id';
     const VOTES_MAP_KEY = 'kowin_browser_votes';
+    const ADMIN_SESSION_KEY = 'kowin_admin_token';
 
     function updateLiveClock() {
       const now = new Date();
@@ -408,6 +418,30 @@
       localStorage.setItem(VOTES_MAP_KEY, JSON.stringify(map));
     }
 
+    function getStoredAdminToken() {
+      return sessionStorage.getItem(ADMIN_SESSION_KEY) || '';
+    }
+
+    function syncAdminUi() {
+      const unlocked = Boolean(getStoredAdminToken());
+      document.body.classList.toggle('admin-mode', unlocked);
+      document.getElementById('adminUnlockBtn').textContent = unlocked ? '🔓 Lock Admin' : '🔒 Admin';
+    }
+
+    function toggleAdminMode() {
+      if (getStoredAdminToken()) {
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+        syncAdminUi();
+        showToast('Admin controls locked');
+        return;
+      }
+      const entered = prompt('Enter Admin Token (KOWIN_TOKEN):');
+      if (!entered || !entered.trim()) return;
+      sessionStorage.setItem(ADMIN_SESSION_KEY, entered.trim());
+      syncAdminUi();
+      showToast('Admin UI unlocked for this tab');
+    }
+
     const voterId = getVoterId();
     let roomState = { activePollId: null, polls: [], questions: [], voterCountsByPoll: {}, onlineCount: 1 };
 
@@ -434,7 +468,7 @@
     }
 
     function getAdminHeaders() {
-      const token = document.getElementById('adminToken').value;
+      const token = getStoredAdminToken();
       return {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
@@ -471,6 +505,7 @@
       updateCountdownBadge();
     }, 1000);
     updateLiveClock();
+    syncAdminUi();
 
     function renderAll() {
       const online = roomState.onlineCount || 1;
@@ -486,7 +521,7 @@
       const localVotes = getLocalVotes();
 
       if (!activePoll) {
-        document.getElementById('activeQuestion').textContent = 'No poll available — create one below!';
+        document.getElementById('activeQuestion').textContent = 'No poll available — check back soon!';
         optionsContainer.innerHTML = '';
         document.getElementById('totalVotesLabel').textContent = '0 total votes';
         document.getElementById('voterStatusLabel').textContent = '';
@@ -547,8 +582,8 @@
           </div>
           <div class="q-actions">
             <button class="upvote-btn" onclick="upvoteQuestion('${q.id}')">▲ ${q.upvotes}</button>
-            <button class="mini-link present-hide" onclick="toggleAnswered('${q.id}', ${!q.answered})">${q.answered ? 'Reopen' : 'Done'}</button>
-            <button class="mini-link del present-hide" onclick="deleteQuestion('${q.id}')">Delete</button>
+            <button class="mini-link present-hide admin-only" onclick="toggleAnswered('${q.id}', ${!q.answered})">${q.answered ? 'Reopen' : 'Done'}</button>
+            <button class="mini-link del present-hide admin-only" onclick="deleteQuestion('${q.id}')">Delete</button>
           </div>
         </div>
       `).join('');
